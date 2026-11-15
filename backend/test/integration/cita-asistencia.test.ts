@@ -79,6 +79,28 @@ describe('reprogramarCita (reagendar preservando historial)', () => {
   })
 })
 
+describe('cambiarEstadoCita: reabrir asistencia marcada por error', () => {
+  it('una cita FUTURA marcada Atendida se puede devolver a Agendada', async () => {
+    const db = tenantClient(dbName)
+    const pac = await db.paciente.create({ data: { nombre: 'Fut', apellido: 'Ura', activo: true } })
+    const manana = new Date(Date.now() + 2 * 86400_000) // dentro de 2 días
+    const cita = await db.cita.create({ data: { pacienteId: pac.id, doctorId, fecha: manana, duracion: 30, estado: 'ATENDIDA' } })
+    const upd = await cambiarEstadoCita(db, cita.id, 'PENDIENTE', 'Recep')
+    expect(upd.estado).toBe('PENDIENTE')
+  })
+
+  it('una cita PASADA marcada Atendida NO se puede devolver a Agendada', async () => {
+    const db = tenantClient(dbName)
+    const pac = await db.paciente.create({ data: { nombre: 'Pas', apellido: 'Ada', activo: true } })
+    const ayer = new Date(Date.now() - 2 * 86400_000) // hace 2 días
+    const cita = await db.cita.create({ data: { pacienteId: pac.id, doctorId, fecha: ayer, duracion: 30, estado: 'ATENDIDA' } })
+    await expect(cambiarEstadoCita(db, cita.id, 'PENDIENTE', 'Recep')).rejects.toThrow(/ya quedó registrada/i)
+    // Pero sí se puede reclasificar a No asistió (el par terminal sigue permitido).
+    const upd = await cambiarEstadoCita(db, cita.id, 'NO_ASISTIO', 'Recep')
+    expect(upd.estado).toBe('NO_ASISTIO')
+  })
+})
+
 describe('agenda: anti doble reserva (Ola 2)', () => {
   it('crearCita rechaza solaparse con una cita existente del mismo doctor', async () => {
     const db = tenantClient(dbName)

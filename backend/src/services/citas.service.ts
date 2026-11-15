@@ -373,10 +373,12 @@ export async function eliminarCita(db: TenantClient, id: string): Promise<void> 
   await db.cita.delete({ where: { id } })
 }
 
-// Salidas permitidas desde los estados TERMINALES de asistencia: reclasificar el par
-// Atendida↔No asistió, cancelar, o devolver a "En atención" (corrección de un mal clic).
-// Volver a PENDIENTE/CONFIRMADA re-expone la cita al cron de no-show y a los
-// recordatorios: una cita ya atendida terminaría con recaptura de inasistencia.
+// Salidas permitidas desde los estados TERMINALES de asistencia en una cita YA PASADA:
+// reclasificar el par Atendida↔No asistió, cancelar, o devolver a "En atención" (corrección
+// de un mal clic). Volver a PENDIENTE/CONFIRMADA re-expone la cita al cron de no-show y a los
+// recordatorios: una cita pasada ya atendida terminaría con recaptura de inasistencia.
+// En una cita FUTURA (aún no ocurre) eso no aplica: si se marcó la asistencia por error, se
+// permite devolverla a CUALQUIER estado válido (p. ej. Agendada) — ver guard más abajo.
 const SALIDAS_DESDE_TERMINAL = ['ATENDIDA', 'NO_ASISTIO', 'CANCELADA', 'EN_ATENCION']
 
 export async function cambiarEstadoCita(db: TenantClient, id: string, estado: string, userName: string, opts?: { soloDesde?: string[]; motivoCancelacion?: string | null }): Promise<CitaDTO> {
@@ -388,7 +390,11 @@ export async function cambiarEstadoCita(db: TenantClient, id: string, estado: st
   if (opts?.soloDesde && !opts.soloDesde.includes(current.estado)) {
     throw conflict('La cita cambió de estado: no se aplica el cambio automático.')
   }
-  if (['ATENDIDA', 'NO_ASISTIO'].includes(current.estado) && estado !== current.estado && !SALIDAS_DESDE_TERMINAL.includes(estado)) {
+  // Solo las citas YA PASADAS quedan "selladas" en su asistencia. En una cita futura la
+  // hora todavía no llegó, así que una asistencia marcada por error (Atendida/No asistió)
+  // se puede deshacer hacia cualquier estado, incl. volver a Agendada.
+  const esFutura = current.fecha.getTime() > Date.now()
+  if (!esFutura && ['ATENDIDA', 'NO_ASISTIO'].includes(current.estado) && estado !== current.estado && !SALIDAS_DESDE_TERMINAL.includes(estado)) {
     throw badRequest('La asistencia de esta cita ya quedó registrada. Puedes reclasificarla (Atendida/No asistió), devolverla a "En atención" o cancelarla.')
   }
 
