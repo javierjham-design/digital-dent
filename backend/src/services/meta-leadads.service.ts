@@ -100,7 +100,10 @@ const ALIAS: Record<'email' | 'telefono' | 'fullName' | 'nombre' | 'apellido' | 
 }
 
 type Categoria = keyof typeof ALIAS | null
-function categoriaDe(nn: string): Categoria {
+// `esPregunta`: el name crudo trae ¿…? (Meta arma la key de una pregunta propia con su texto,
+// p. ej. «¿para_cuándo_te_gustaría_realizarte_el_tratamiento?»). Una pregunta NO se adivina
+// como motivo por una palabra suelta: esa terminaba guardada como "Motivo: lo_antes_posible".
+function categoriaDe(nn: string, esPregunta = false): Categoria {
   for (const cat of Object.keys(ALIAS) as (keyof typeof ALIAS)[]) {
     if (ALIAS[cat].includes(nn)) return cat
   }
@@ -111,15 +114,19 @@ function categoriaDe(nn: string): Categoria {
   if (/apellido/.test(nn)) return 'apellido'
   if (/nombre|first_name/.test(nn)) return 'nombre'
   if (/rut|dni|documento|cedula|^run$/.test(nn)) return 'rut'
-  if (/motivo|mensaje|consulta|tratamiento|comentario/.test(nn)) return 'motivo'
+  if (!esPregunta && /motivo|mensaje|consulta|tratamiento|comentario/.test(nn)) return 'motivo'
   return null
 }
 
-export interface MapeoLead { nombre: string; apellido?: string; telefono?: string; email?: string; rut?: string; motivo?: string; camposExtra: Record<string, string> }
+// Datos de IDENTIDAD: van a sus columnas y no se repiten en camposExtra.
+const IDENTIDAD: ReadonlySet<Categoria> = new Set<Categoria>(['email', 'telefono', 'fullName', 'nombre', 'apellido', 'rut'])
 
-// Mapea field_data → campos conocidos de forma TOLERANTE (ES/EN, con tildes). Los
-// que no matchean NO se descartan: van a `camposExtra` y se loga el name crudo.
-function mapearFieldData(fd: FieldDatum[] | undefined): MapeoLead {
+export interface MapeoLead { nombre: string; apellido?: string; telefono?: string; email?: string; rut?: string; motivo?: string; camposExtra: Record<string, string>; noReconocidos: string[] }
+
+// Mapea field_data → campos conocidos de forma TOLERANTE (ES/EN, con tildes). Toda respuesta
+// que no es identidad se conserva TAL CUAL con su pregunta en `camposExtra` (aunque además
+// alimente `motivo`): si dos preguntas caían en motivo, la segunda se perdía en silencio.
+export function mapearFieldData(fd: FieldDatum[] | undefined): MapeoLead {
   const val = (d: FieldDatum) => (d.values && d.values.length ? String(d.values[0]).trim() : '')
   let nombre = '', apellido = '', fullName = '', telefono = '', email = '', rut = '', motivo = ''
   const camposExtra: Record<string, string> = {}
@@ -128,7 +135,8 @@ function mapearFieldData(fd: FieldDatum[] | undefined): MapeoLead {
     const v = val(d)
     if (!v) continue
     const raw = d.name ?? ''
-    switch (categoriaDe(normName(raw))) {
+    const cat = categoriaDe(normName(raw), /[¿?]/.test(raw))
+    switch (cat) {
       case 'email': email = email || v; break
       case 'telefono': telefono = telefono || v; break
       case 'fullName': fullName = fullName || v; break
@@ -136,8 +144,9 @@ function mapearFieldData(fd: FieldDatum[] | undefined): MapeoLead {
       case 'apellido': apellido = apellido || v; break
       case 'rut': rut = rut || v; break
       case 'motivo': motivo = motivo || v; break
-      default: camposExtra[raw || '(sin name)'] = v; noMapeados.push(raw || '(sin name)')
+      default: noMapeados.push(raw || '(sin name)')
     }
+    if (!IDENTIDAD.has(cat)) camposExtra[raw || '(sin name)'] = v
   }
   // full_name → nombre + apellido cuando no vinieron por separado.
   if (!nombre && fullName) {
@@ -148,7 +157,7 @@ function mapearFieldData(fd: FieldDatum[] | undefined): MapeoLead {
   if (noMapeados.length) {
     log.warn('meta-leadads: campos sin alias (guardados en camposExtra)', { campos: noMapeados })
   }
-  return { nombre: nombre || fullName || 'Lead de Meta', apellido: apellido || undefined, telefono: telefono || undefined, email: email || undefined, rut: rut || undefined, motivo: motivo || undefined, camposExtra }
+  return { nombre: nombre || fullName || 'Lead de Meta', apellido: apellido || undefined, telefono: telefono || undefined, email: email || undefined, rut: rut || undefined, motivo: motivo || undefined, camposExtra, noReconocidos: noMapeados }
 }
 
 // ── TAREA 2/3/5: procesamiento asíncrono del webhook ──────────────────────────
@@ -208,7 +217,7 @@ async function ejecutarPipeline(
   // "duplicado" = ya existía un lead con ese leadgenId, o se reconció con la misma
   // persona (en ambos casos no se creó un lead nuevo). Si no, "creado".
   const dup = (r as { duplicado?: boolean }).duplicado || r.reconciliado
-  const mapeo = { ...persona, noReconocidos: Object.keys(camposExtra) }
+  const mapeo = { ...persona }
   return { graphRequest: g.request, graphStatus: g.status, graphError: null, fieldDataCrudo: graph.field_data, mapeo, resultado: dup ? 'duplicado' : 'creado', leadId: r.lead?.id }
 }
 

@@ -14,6 +14,7 @@ export interface Lead {
   primeraVisita: string | null; ultimaVisita: string | null; fechaAgenda: string | null; agendaFuente: string | null; asistio: boolean | null
   metaEventId: string | null; metaEnviado: boolean; scheduleEventId: string | null; scheduleCapiEnviado: boolean
   leadgenId?: string | null; formularioId?: string | null; formularioNombre?: string | null; metaCrmEtapas?: string | null
+  camposExtra?: string | null // JSON pregunta→respuesta del Formulario Instantáneo de Meta
   pacienteId: string | null; citaId: string | null; responsableId: string | null; createdAt: string
   ultimaGestionAt?: string; sinGestionar?: boolean
   campanaKey?: string; campanaLabel?: string

@@ -6,6 +6,7 @@ import { clinicaService } from '@/services/catalogo.service'
 import type { DoctorDTO } from '@shared/types'
 import { useAuth } from '@/hooks/useAuth'
 import { ApiError } from '@/services/api'
+import { respuestasFormulario } from '@/lib/formulario-meta'
 
 const MOTIVOS = ['Consulta diagnóstico', 'Control', 'Detartraje / Profilaxis', 'Obturación', 'Endodoncia', 'Exodoncia', 'Ortodoncia', 'Blanqueamiento', 'Implantes', 'Urgencia', 'Otro']
 const DURACIONES = [15, 30, 45, 60, 90, 120]
@@ -354,6 +355,7 @@ function LeadDetalle({ lead, waPlantilla, clinicaNombre, onClose, onChanged, not
   const emq = emqSignals(full)
   const emqTone = emq >= 6 ? 'text-emerald-600' : emq >= 4 ? 'text-amber-600' : 'text-rose-500'
   const clicksPresentes = CLICK_LABELS.filter((c) => full[c.k])
+  const respuestas = respuestasFormulario(full.camposExtra)
 
   return (
     <Modal title={`${full.nombre} ${full.apellido ?? ''}`} onClose={onClose}>
@@ -377,6 +379,22 @@ function LeadDetalle({ lead, waPlantilla, clinicaNombre, onClose, onChanged, not
         {full.agendaFuente && <Row k="Agenda vía" v={full.agendaFuente} />}
         <Row k="Recibido" v={fecha(full.createdAt)} />
       </dl>
+
+      {/* Respuestas del Formulario Instantáneo de Meta, cada una con el texto de su pregunta
+          (p. ej. «¿Cuántas piezas necesitas reemplazar?»). Se guardaban pero no se veían. */}
+      {respuestas.length > 0 && (
+        <div className="border-t border-slate-100 pt-3 mb-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2">Respuestas del formulario</p>
+          <ul className="space-y-1.5">
+            {respuestas.map((r) => (
+              <li key={r.pregunta} className="text-sm">
+                <span className="block text-xs text-slate-500">{r.pregunta}</span>
+                <span className="font-medium text-slate-800 break-words">{r.respuesta}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Historial de ingresos (reingresos): cuántas veces consultó y por qué canal */}
       {(full.vecesIngresado ?? 1) > 1 && (

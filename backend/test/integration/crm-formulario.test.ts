@@ -36,3 +36,23 @@ describe('ingestarLeadMeta — formulario como campaña', () => {
     expect(lead?.formularioId).toBe('915928751133277')
   })
 })
+
+describe('ingestarLeadMeta — respuestas del formulario en un reingreso', () => {
+  it('suma la pregunta NUEVA de un formulario editado a las respuestas que el contacto ya tenía', async () => {
+    const db = tenantClient(A.dbName)
+    const { ingestarLeadMeta } = await import('@/services/crm.service')
+    const PIEZAS = '¿cuántas_piezas_necesitas_reemplazar?'
+    const PLAZO = '¿para_cuándo_te_gustaría_realizarte_el_tratamiento?'
+    const primero = await ingestarLeadMeta(db, {
+      nombre: 'Vuelve', apellido: 'Aconsultar', telefono: '+56955556666',
+      leadgenId: 'lg-resp-1', formId: '1429532345698706', camposExtra: JSON.stringify({ [PIEZAS]: '1_pieza' }),
+    })
+    const segundo = await ingestarLeadMeta(db, {
+      nombre: 'Vuelve', apellido: 'Aconsultar', telefono: '+56955556666',
+      leadgenId: 'lg-resp-2', formId: '1429532345698706', camposExtra: JSON.stringify({ [PIEZAS]: '2_a_3_piezas', [PLAZO]: 'lo_antes_posible' }),
+    })
+    expect(segundo.lead?.id).toBe(primero.lead?.id) // reingreso, no duplica
+    const lead = await db.lead.findUnique({ where: { id: primero.lead!.id }, select: { camposExtra: true } })
+    expect(JSON.parse(lead!.camposExtra!)).toEqual({ [PIEZAS]: '2_a_3_piezas', [PLAZO]: 'lo_antes_posible' })
+  })
+})

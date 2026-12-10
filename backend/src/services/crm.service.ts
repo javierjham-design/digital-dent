@@ -821,6 +821,19 @@ export async function crearLead(
 // ── Ingesta del Formulario Instantáneo de Meta (Instant Form, vía Make) ───────
 // Los IDs de campaña/adset/ad se guardan en utm* (igual que la landing). El
 // leadgen_id es la llave que luego ata el Schedule → "Leads de conversión".
+// Respuestas del formulario (JSON pregunta→respuesta) de un REINGRESO: se suman a las que ya
+// tenía el lead y, en la misma pregunta, gana la más reciente. Antes solo se guardaban si el
+// lead no tenía ninguna, así que la pregunta nueva de un formulario editado se perdía para todo
+// el que ya había consultado. Devuelve undefined si no hay nada nuevo que guardar.
+export function fusionarCamposExtra(previo: string | null | undefined, nuevo: string | null | undefined): string | undefined {
+  const leer = (s: string | null | undefined): Record<string, unknown> => {
+    try { const o = s ? JSON.parse(s) : null; return o && typeof o === 'object' && !Array.isArray(o) ? o : {} } catch { return {} }
+  }
+  const agregado = leer(nuevo)
+  if (!Object.keys(agregado).length) return undefined
+  return JSON.stringify({ ...leer(previo), ...agregado })
+}
+
 export interface IngestaMetaInput {
   nombre: string; apellido?: string; telefono?: string; email?: string; rut?: string
   motivo?: string; tratamiento?: string; camposExtra?: string
@@ -888,7 +901,8 @@ async function ingestarLeadMetaInterno(db: TenantClient, input: IngestaMetaInput
     if (!existente.utmCampaign && utmCampaign) data.utmCampaign = utmCampaign
     if (!existente.utmTerm && utmTerm) data.utmTerm = utmTerm
     if (!existente.utmContent && utmContent) data.utmContent = utmContent
-    if (!existente.camposExtra && clean(input.camposExtra)) data.camposExtra = clean(input.camposExtra)
+    const extra = fusionarCamposExtra(existente.camposExtra, input.camposExtra)
+    if (extra) data.camposExtra = extra
     const lead = await db.lead.update({ where: { id: existente.id }, data })
     // Reingreso de un contacto del Formulario Instantáneo → reingresa al embudo de
     // CRM en Meta con el evento "lead" (event_id por ciclo, no se deduplica).
