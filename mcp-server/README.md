@@ -20,10 +20,25 @@ leads del CRM y las estadísticas de tu clínica en Cláriva.
 | `asistencia_por_campana` | No-show / show-rate por campaña: agendados, asistidos, no_asistió, pendientes + `tasa_asistencia` / `tasa_noshow`. Filtros `desde`/`hasta`. |
 | `no_shows` | Lista de no-shows recientes para **recaptura** (nombre, teléfono, campaña, fecha de la cita, leadId, flag `recaptura_enviada`). Sin rango, últimos 30 días. |
 
+## Lo más simple: por URL, sin instalar nada
+
+Cláriva → **Gestión → Conectar con Claude → Generar enlace de conexión**, y en Claude →
+**Configuración → Conectores → Agregar conector personalizado** pega ese enlace. Sirve en Claude
+web, la app de escritorio y el móvil. Lo atiende el backend (`POST /api/v1/mcp/:key`) con estas
+mismas herramientas.
+
+En Claude Code, sin la key en la URL:
+
+```bash
+claude mcp add --transport http clariva https://api.clariva.cl/api/v1/mcp --header "Authorization: Bearer clv_..."
+```
+
+Lo que sigue es el servidor **local** (stdio), para quien prefiera correrlo en su equipo.
+
 ## Requisitos
 
 - Node.js 18 o superior.
-- Una **API key** de tu clínica: Cláriva → **CRM · Leads → Configuración → "Acceso para Claude (MCP)" → Generar**. Cópiala (no se vuelve a mostrar).
+- Una **API key** de tu clínica: Cláriva → **Gestión → Conectar con Claude → Generar**. Cópiala (no se vuelve a mostrar).
 
 ## Instalación
 

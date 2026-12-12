@@ -10,6 +10,7 @@ import { Equipo } from '@/pages/Equipo'
 import { Prestaciones } from '@/pages/Prestaciones'
 import { Configuracion } from '@/pages/Configuracion'
 import { GestorIA } from '@/pages/GestorIA'
+import { ConectarClaude } from '@/pages/ConectarClaude'
 import { Cobros } from '@/pages/Cobros'
 import { AgendaOnline } from '@/pages/AgendaOnline'
 import { AgendarPublico } from '@/pages/AgendarPublico'
@@ -90,6 +91,7 @@ export default function App() {
             <Route path="/equipo" element={<Equipo />} />
             <Route path="/configuracion" element={<Configuracion />} />
             <Route path="/gestor-ia" element={<GestorIA />} />
+            <Route path="/conectar-claude" element={<ConectarClaude />} />
             <Route path="/boxes" element={<Boxes />} />
             <Route path="/ayuda" element={<Ayuda />} />
           </Route>

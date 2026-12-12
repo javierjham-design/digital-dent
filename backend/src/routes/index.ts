@@ -41,6 +41,7 @@ import * as email from '@/controllers/email.controller'
 import * as consent from '@/controllers/consentimientos.controller'
 import * as doc from '@/controllers/documentos.controller'
 import * as ext from '@/controllers/ext.controller'
+import * as mcp from '@/controllers/mcp.controller'
 import * as automatizaciones from '@/controllers/automatizaciones.controller'
 import * as tubotAgenda from '@/controllers/tubot-agenda.controller'
 import * as asistente from '@/controllers/asistente.controller'
@@ -240,6 +241,12 @@ apiRouter.get('/ext/ingresos-por-campana', apiKeyScope, asyncHandler(ext.getExtI
 apiRouter.get('/ext/pagos-paciente/:pacienteId', apiKeyScope, asyncHandler(ext.getExtPagosPaciente))
 apiRouter.get('/ext/asistencia-por-campana', apiKeyScope, asyncHandler(ext.getExtAsistenciaPorCampana))
 apiRouter.get('/ext/no-shows', apiKeyScope, asyncHandler(ext.getExtNoShows))
+
+// Conector de Claude por URL (MCP remoto, JSON-RPC sobre HTTP). La key va por cabecera
+// o en la ruta: el "Agregar conector personalizado" de Claude solo acepta una URL.
+apiRouter.post('/mcp', apiKeyScope, asyncHandler(mcp.postMcp))
+apiRouter.post('/mcp/:key', apiKeyScope, asyncHandler(mcp.postMcp))
+apiRouter.all(['/mcp', '/mcp/:key'], mcp.mcpSoloPost)
 
 // ── API de AGENDA que consume TuBot (contrato docs/TUBOT_AGENDA.md) ───────────
 // Autenticada por token dedicado por clínica. Paths EXACTOS del contrato (el

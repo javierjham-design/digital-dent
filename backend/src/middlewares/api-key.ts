@@ -10,7 +10,10 @@ import { hashApiKey } from '@/services/ext.service'
 export async function requireApiKey(req: Request, _res: Response, next: NextFunction) {
   try {
     const auth = req.get('authorization') ?? ''
-    const raw = (req.get('x-api-key') ?? auth.replace(/^Bearer\s+/i, '')).trim()
+    const cabecera = (req.get('x-api-key') ?? auth.replace(/^Bearer\s+/i, '')).trim()
+    // El conector por URL de Claude no deja poner cabeceras: ahí la key viaja en la
+    // ruta (/mcp/:key). Solo esa ruta declara el parámetro.
+    const raw = cabecera || String(req.params?.key ?? '').trim()
     if (!raw) throw unauthorized('Falta la API key (header X-API-Key o Authorization: Bearer).')
     const c = await control.clinica.findFirst({
       where: { apiKeyHash: hashApiKey(raw) },

@@ -3,7 +3,15 @@
 > **Leé este archivo PRIMERO al iniciar una sesión.** Resume dónde quedó el trabajo,
 > sin depender del historial de chat anterior. Rama de trabajo/deploy: `arch/split-frontend-backend`.
 
-## Último trabajo: Motivo de cancelación (TuBot) + lista "Pacientes pendientes de reagendar" (2026-11-02)
+## Último trabajo: Conector de Claude por URL (2026-12-12)
+
+Cláriva se conecta a Claude pegando un enlace (Claude → Configuración → Conectores → Agregar
+conector personalizado): `POST /api/v1/mcp/:key`, mismas 8 herramientas de solo lectura que
+`mcp-server/`. La key se genera en **Gestión → Conectar con Claude** (`/conectar-claude`, también
+hay un botón en el CRM). Generar una nueva invalida la anterior (y el servidor local que la use).
+Detalle en `AI_CHANGELOG.md` 2026-12-12.
+
+## Trabajo previo: Motivo de cancelación (TuBot) + lista "Pacientes pendientes de reagendar" (2026-11-02)
 
 Cuando un paciente pide reagendar por WhatsApp, TuBot cancela la cita y ahora envía el motivo en el
 cancel (`POST /appointments/:id/cancel` con `{ reason: "patient_reschedule" | "patient_cancel" }`).

@@ -853,6 +853,41 @@ describe('CRM: captación de leads + conversión a paciente', () => {
     expect(sin.status).toBe(401)
   })
 
+  it('conector de Claude por URL: la key en la ruta o en la cabecera, y nada sin ella', async () => {
+    const rot = await post('/crm/api-key/rotate', {})
+    const apiKey = rot.body.apiKey as string
+    const rpc = (body: object) => ({ jsonrpc: '2.0', ...body })
+
+    // Tal como lo agrega Claude: solo una URL, sin cabeceras.
+    const init = await request(app).post(`/api/v1/mcp/${apiKey}`).send(rpc({ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }))
+    expect(init.status).toBe(200)
+    expect(init.body.result.protocolVersion).toBe('2025-06-18')
+
+    const notif = await request(app).post(`/api/v1/mcp/${apiKey}`).send(rpc({ method: 'notifications/initialized' }))
+    expect(notif.status).toBe(202)
+
+    const lista = await request(app).post(`/api/v1/mcp/${apiKey}`).send(rpc({ id: 2, method: 'tools/list' }))
+    expect(lista.body.result.tools.map((t: { name: string }) => t.name)).toContain('buscar_leads')
+
+    // tools/call llega a la base de ESTA clínica (el lead creado arriba en este describe).
+    const leads = await request(app).post(`/api/v1/mcp/${apiKey}`).send(rpc({ id: 3, method: 'tools/call', params: { name: 'buscar_leads', arguments: {} } }))
+    expect(leads.body.result.isError).toBeUndefined()
+    expect(JSON.parse(leads.body.result.content[0].text).length).toBeGreaterThan(0)
+
+    // Por cabecera (Claude Code con --header) también.
+    const stats = await request(app).post('/api/v1/mcp').set('Authorization', `Bearer ${apiKey}`)
+      .send(rpc({ id: 4, method: 'tools/call', params: { name: 'estadisticas_plataforma', arguments: {} } }))
+    expect(JSON.parse(stats.body.result.content[0].text).pacientes.total).toBeGreaterThan(0)
+
+    expect((await request(app).post('/api/v1/mcp/clv_no-existe').send(rpc({ id: 5, method: 'tools/list' }))).status).toBe(401)
+    expect((await request(app).post('/api/v1/mcp').send(rpc({ id: 6, method: 'tools/list' }))).status).toBe(401)
+    expect((await request(app).get(`/api/v1/mcp/${apiKey}`)).status).toBe(405)
+
+    // Al revocar, el enlace deja de servir en el acto.
+    await request(app).delete('/api/v1/crm/api-key').set(auth())
+    expect((await request(app).post(`/api/v1/mcp/${apiKey}`).send(rpc({ id: 7, method: 'tools/list' }))).status).toBe(401)
+  })
+
   it('agenda una hora para el lead: crea paciente + cita y deja el lead AGENDADO', async () => {
     const nuevo = await post('/crm/leads', { nombre: 'Tomás', apellido: 'Agenda', telefono: '+56 9 7777 8888', motivo: 'Implantes' })
     expect(nuevo.status).toBe(201)

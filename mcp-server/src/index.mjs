@@ -6,7 +6,8 @@
 //
 // Variables de entorno requeridas:
 //   CLARIVA_BASE_URL  ej: https://tu-app.up.railway.app/api/v1
-//   CLARIVA_API_KEY   la key generada en CRM → Configuración → "Acceso para Claude (MCP)"
+//   CLARIVA_API_KEY   la key generada en Gestión → "Conectar con Claude"
+// (Sin instalar nada: el backend atiende las mismas herramientas en POST /api/v1/mcp/:key.)
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'

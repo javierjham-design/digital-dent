@@ -5,6 +5,32 @@
 
 ---
 
+## 2026-12-12 — Conector de Claude por URL + página «Conectar con Claude»
+
+El dueño no encontraba cómo conectar Cláriva a su Claude: la API key vivía al fondo del modal de
+configuración del CRM y solo servía con el servidor MCP local (Node + carpeta `mcp-server/`), que
+no se puede usar desde Claude web ni desde el móvil.
+
+- **MCP remoto en el backend** (`services/mcp.service.ts`, `controllers/mcp.controller.ts`):
+  JSON-RPC sobre HTTP en `POST /api/v1/mcp` (key por `Authorization: Bearer`/`X-API-Key`) y
+  `POST /api/v1/mcp/:key` (el «Agregar conector personalizado» de Claude solo acepta una URL). Las
+  mismas 8 herramientas de solo lectura que `mcp-server/` (un test exige que coincidan), llamando
+  a los services en proceso con el tenant de la key. `readOnlyHint` en todas; notificación → 202;
+  GET → 405; lote ≤ 10; 120 llamadas/min por clínica; un error que no es `AppError` sale genérico
+  (Prisma reproduce argumentos con datos de pacientes).
+- `requireApiKey` acepta la key desde `req.params.key` cuando no viene cabecera (solo la ruta
+  `/mcp/:key` declara ese parámetro). Misma key de siempre: sin cambio de schema.
+- **Página `/conectar-claude`** (`pages/ConectarClaude.tsx`, menú Gestión → Análisis y botón en el
+  CRM; admin + módulo CRM, igual que la API de la key): genera el enlace, lo muestra UNA vez con
+  «Copiar enlace», pasos para Claude y el comando de Claude Code (con cabecera). El bloque viejo
+  del modal del CRM ahora apunta a esta página.
+- Verificación: typecheck back+front, unit back 187 (8 nuevos en `test/mcp-service.test.ts`), front
+  2 nuevos (`lib/conector-claude.test.ts`), integración nueva en `pagos-liquidaciones.test.ts`
+  (ruta, cabecera, 401, 405, revocar corta en el acto), contrato OK, build OK. Guardianes rotos a
+  propósito: sin la key de la ruta → 401 (rojo); error interno sin redactar → rojo.
+- Riesgo: la key viaja en la URL (queda en los logs HTTP de Railway, solo visibles para el
+  proyecto). Es lo único que acepta el conector de Claude sin OAuth; Claude Code usa la cabecera.
+
 ## 2026-11-05 — Gestión de pacientes: permiso + aviso ⚠, estado "No reagenda", y visor de imágenes
 
 Tres pedidos del dueño sobre la misma zona (Pacientes) + un visor de imágenes en pantalla.
