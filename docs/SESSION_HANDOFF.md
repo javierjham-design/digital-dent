@@ -3,11 +3,13 @@
 > **Leé este archivo PRIMERO al iniciar una sesión.** Resume dónde quedó el trabajo,
 > sin depender del historial de chat anterior. Rama de trabajo/deploy: `arch/split-frontend-backend`.
 
-## Último trabajo: Conector de Claude por URL (2026-12-12)
+## Último trabajo: Conector de Claude por URL + agenda y pacientes (2026-12-12)
 
 Cláriva se conecta a Claude pegando un enlace (Claude → Configuración → Conectores → Agregar
-conector personalizado): `POST /api/v1/mcp/:key`, mismas 8 herramientas de solo lectura que
-`mcp-server/`. La key se genera en **Gestión → Conectar con Claude** (`/conectar-claude`, también
+conector personalizado): `POST /api/v1/mcp/:key`, mismas 12 herramientas de solo lectura que
+`mcp-server/`: las 8 del CRM + `ver_agenda`, `horas_disponibles`, `buscar_pacientes`,
+`ver_paciente` (`services/ext-clinica.service.ts`). La ficha clínica NO sale por el conector, y
+cada `ver_paciente` queda en el Historial del paciente como «Claude (conector)». La key se genera en **Gestión → Conectar con Claude** (`/conectar-claude`, también
 hay un botón en el CRM). Generar una nueva invalida la anterior (y el servidor local que la use).
 Detalle en `AI_CHANGELOG.md` 2026-12-12.
 

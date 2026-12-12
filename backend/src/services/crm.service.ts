@@ -78,14 +78,14 @@ export function campanaKeyDe(l: { campana?: string | null; utmCampaign?: string 
   return land ? normalizarLanding(land) : ''
 }
 // Mapa de renombres guardado en la config (JSON). clave de campaña → nombre visible.
-async function getCampanasMap(db: TenantClient): Promise<Record<string, string>> {
+export async function getCampanasMap(db: TenantClient): Promise<Record<string, string>> {
   const c = await db.configuracion.findUnique({ where: { id: 'singleton' }, select: { crmCampanas: true } })
   if (!c?.crmCampanas) return {}
   try { const o = JSON.parse(c.crmCampanas); return o && typeof o === 'object' ? o as Record<string, string> : {} } catch { return {} }
 }
 // Etiqueta visible de una campaña: renombre configurado, o la clave tal cual, o
 // '(Sin campaña)' cuando el lead no trae ninguna señal de origen.
-function etiquetaCampana(key: string, map: Record<string, string>): string {
+export function etiquetaCampana(key: string, map: Record<string, string>): string {
   if (map[key]) return map[key]
   return key || '(Sin campaña)'
 }

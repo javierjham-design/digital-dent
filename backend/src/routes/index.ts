@@ -241,6 +241,10 @@ apiRouter.get('/ext/ingresos-por-campana', apiKeyScope, asyncHandler(ext.getExtI
 apiRouter.get('/ext/pagos-paciente/:pacienteId', apiKeyScope, asyncHandler(ext.getExtPagosPaciente))
 apiRouter.get('/ext/asistencia-por-campana', apiKeyScope, asyncHandler(ext.getExtAsistenciaPorCampana))
 apiRouter.get('/ext/no-shows', apiKeyScope, asyncHandler(ext.getExtNoShows))
+apiRouter.get('/ext/agenda', apiKeyScope, asyncHandler(ext.getExtAgenda))
+apiRouter.get('/ext/horas-disponibles', apiKeyScope, asyncHandler(ext.getExtHorasDisponibles))
+apiRouter.get('/ext/pacientes', apiKeyScope, asyncHandler(ext.getExtPacientes))
+apiRouter.get('/ext/pacientes/:id', apiKeyScope, asyncHandler(ext.getExtPaciente))
 
 // Conector de Claude por URL (MCP remoto, JSON-RPC sobre HTTP). La key va por cabecera
 // o en la ruta: el "Agregar conector personalizado" de Claude solo acepta una URL.

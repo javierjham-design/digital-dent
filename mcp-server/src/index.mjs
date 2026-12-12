@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Servidor MCP de Cláriva. Expone a Claude (Desktop / Code) herramientas
-// READ-ONLY para consultar los leads del CRM y estadísticas de la clínica.
+// READ-ONLY para consultar la agenda, los pacientes, los leads del CRM y
+// estadísticas de la clínica.
 // Se autentica con una API key por clínica (X-API-Key) contra el backend de
 // Cláriva. No expone datos de otras clínicas ni permite escritura.
 //
@@ -36,7 +37,7 @@ async function api(path, params) {
 
 const asText = (t) => ({ content: [{ type: 'text', text: typeof t === 'string' ? t : JSON.stringify(t, null, 2) }] })
 
-const server = new McpServer({ name: 'clariva', version: '1.0.0' })
+const server = new McpServer({ name: 'clariva', version: '1.2.0' })
 
 server.tool(
   'buscar_leads',
@@ -107,6 +108,47 @@ server.tool(
     hasta: z.string().optional().describe('fecha fin YYYY-MM-DD'),
   },
   async (args) => asText(await api('/ext/no-shows', args)),
+)
+
+const ESTADOS_CITA = ['PENDIENTE', 'CONFIRMADA', 'CONFIRMADO', 'EN_ESPERA', 'EN_ATENCION', 'ATENDIDA', 'NO_ASISTIO', 'CANCELADA']
+
+server.tool(
+  'ver_agenda',
+  'Citas de la agenda en un rango de días (por defecto HOY; máximo 31 días), en hora de la clínica: día, hora, duración, estado, profesional, box, paciente (id, nombre, teléfono), tipo y notas, con conteos por estado y por profesional. Las canceladas se omiten salvo que se pidan. Read-only.',
+  {
+    desde: z.string().optional().describe('fecha inicio YYYY-MM-DD'),
+    hasta: z.string().optional().describe('fecha fin YYYY-MM-DD'),
+    profesional: z.string().optional().describe('nombre (o parte) del profesional'),
+    estado: z.enum(ESTADOS_CITA).optional().describe('PENDIENTE = Agendada, CONFIRMADA = Notificado por WhatsApp, CONFIRMADO = Confirmado por el paciente'),
+    incluir_canceladas: z.boolean().optional(),
+  },
+  async (args) => asText(await api('/ext/agenda', args)),
+)
+
+server.tool(
+  'horas_disponibles',
+  'Horas libres para agendar por profesional y día (por defecto HOY; máximo 14 días), en tramos continuos donde cabe una cita de la duración pedida (30 min por defecto). Descuenta citas, bloqueos y horas pasadas. Read-only.',
+  {
+    desde: z.string().optional().describe('fecha inicio YYYY-MM-DD'),
+    hasta: z.string().optional().describe('fecha fin YYYY-MM-DD'),
+    profesional: z.string().optional().describe('nombre (o parte) del profesional'),
+    duracion_min: z.number().int().min(5).max(240).optional(),
+  },
+  async (args) => asText(await api('/ext/horas-disponibles', args)),
+)
+
+server.tool(
+  'buscar_pacientes',
+  'Busca pacientes por nombre, apellido, RUT o documento, teléfono, email o nº de ficha. Devuelve hasta 25 con id, documento, contacto, edad, previsión, última y próxima cita. Read-only.',
+  { q: z.string().min(2).describe('nombre, RUT, teléfono, email o nº de ficha') },
+  async (args) => asText(await api('/ext/pacientes', args)),
+)
+
+server.tool(
+  'ver_paciente',
+  'Datos de un paciente por id: contacto, previsión, origen en el CRM, próximas y últimas citas, planes de tratamiento (acciones, total, abonado, saldo), pagos y comentarios administrativos. No incluye la ficha clínica. La consulta queda en el historial del paciente. Read-only.',
+  { id: z.string().describe('id del paciente') },
+  async ({ id }) => asText(await api(`/ext/pacientes/${encodeURIComponent(id)}`)),
 )
 
 const transport = new StdioServerTransport()

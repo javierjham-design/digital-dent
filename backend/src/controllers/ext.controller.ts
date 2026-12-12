@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express'
 import { tenantDb } from '@/middlewares/tenant'
 import * as crmSvc from '@/services/crm.service'
+import * as clinica from '@/services/ext-clinica.service'
 import * as ext from '@/services/ext.service'
 
 // ── Acceso externo read-only (autenticado por API key → requireApiKey) ────────
@@ -31,6 +32,21 @@ export async function getExtAsistenciaPorCampana(req: Request, res: Response) {
 export async function getExtNoShows(req: Request, res: Response) {
   const { desde, hasta } = req.query as Record<string, string | undefined>
   res.json(await crmSvc.listarNoShowsRecaptura(tenantDb(req), { desde, hasta }))
+}
+
+export async function getExtAgenda(req: Request, res: Response) {
+  const { desde, hasta, profesional, estado, incluir_canceladas } = req.query as Record<string, string | undefined>
+  res.json(await clinica.verAgenda(tenantDb(req), { desde, hasta, profesional, estado, incluirCanceladas: incluir_canceladas === 'true' }))
+}
+export async function getExtHorasDisponibles(req: Request, res: Response) {
+  const { desde, hasta, profesional, duracion_min } = req.query as Record<string, string | undefined>
+  res.json(await clinica.horasDisponibles(tenantDb(req), { desde, hasta, profesional, duracionMin: Number(duracion_min) || undefined }))
+}
+export async function getExtPacientes(req: Request, res: Response) {
+  res.json(await clinica.buscarPacientes(tenantDb(req), String(req.query.q ?? '')))
+}
+export async function getExtPaciente(req: Request, res: Response) {
+  res.json(await clinica.verPaciente(tenantDb(req), req.params.id))
 }
 
 // ── Gestión de la API key (admin de la clínica → adminTenant, req.clinica del JWT) ──

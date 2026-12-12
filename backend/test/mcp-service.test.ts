@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { TenantClient } from '@/db/tenant'
 import { HERRAMIENTAS, MAX_LOTE, responderMcp } from '@/services/mcp.service'
+import { ESTADOS_CITA } from '@/services/ext-clinica.service'
 
 // Una base que revienta al primer acceso, con datos personales en el mensaje: así se ve
 // si un error interno llega tal cual a Claude.
@@ -37,6 +38,16 @@ describe('conector de Claude por URL (JSON-RPC)', () => {
     const locales = [...src.matchAll(/server\.tool\(\s*'([a-z_]+)'/g)].map((m) => m[1]).sort()
     expect(locales.length).toBeGreaterThan(0)
     expect(HERRAMIENTAS.map((h) => h.name).sort()).toEqual(locales)
+  })
+
+  it('el servidor local acepta los mismos estados de cita que la agenda', () => {
+    // Un estado nuevo en CITA_ESTADOS que no llegue al enum local haría que Claude Desktop
+    // rechace un filtro que el conector por URL sí acepta.
+    const src = readFileSync(fileURLToPath(new URL('../../mcp-server/src/index.mjs', import.meta.url)), 'utf8')
+    const m = src.match(/const ESTADOS_CITA = \[([^\]]+)\]/)
+    expect(m).not.toBeNull()
+    const locales = [...m![1].matchAll(/'([A-Z_]+)'/g)].map((x) => x[1])
+    expect(locales).toEqual(ESTADOS_CITA)
   })
 
   it('un error interno no llega a Claude con sus datos; uno de negocio sí', async () => {

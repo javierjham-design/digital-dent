@@ -5,6 +5,36 @@
 
 ---
 
+## 2026-12-12 — Conector de Claude: agenda y pacientes (4 herramientas nuevas)
+
+El dueño pidió que Claude pudiera leer la agenda y la información de los pacientes; el conector
+solo veía CRM/campañas.
+
+- **`services/ext-clinica.service.ts`** (nuevo), expuesto en el conector por URL (`mcp.service.ts`,
+  servidor 1.2.0), en `GET /ext/agenda`, `/ext/horas-disponibles`, `/ext/pacientes`,
+  `/ext/pacientes/:id` y en `mcp-server/` (stdio; el test de paridad exige los mismos nombres y
+  otro nuevo, los mismos estados de cita):
+  - `ver_agenda`: citas de un rango (hoy por defecto, máx. 31 días) con día/hora YA en la zona de la
+    clínica, estado con su etiqueta, profesional, box, paciente (id, nombre, teléfono), notas;
+    conteos por estado y profesional; canceladas fuera salvo `incluir_canceladas`; tope 200.
+  - `horas_disponibles`: `slotsLibres` (el mismo cálculo del agendamiento online y TuBot) agrupado
+    en tramos continuos por profesional y día (máx. 14 días).
+  - `buscar_pacientes`: nombre sin tildes, RUT sin puntos, teléfono por los últimos 8 dígitos
+    (no si la búsqueda tiene forma de RUT), email o nº de ficha; hasta 25, con última/próxima cita.
+  - `ver_paciente`: contacto, previsión, observaciones, origen CRM (campaña), citas, planes con
+    acciones/total/abonado/saldo (`totalesDePlan`, igual que la tarjeta del plan), pagos y
+    comentarios administrativos.
+- **La ficha clínica NO sale** (alergias, antecedentes, `FichaClinica`, evoluciones, notas de plan y
+  de acción): el asistente interno seudonimiza antes de mandar al modelo; el conector no (los
+  nombres viajan junto a los datos). Si el dueño la quiere, es decisión suya y se agrega aparte.
+- **Trazabilidad**: cada `ver_paciente` deja `ACCESO` en el `AuditLog` del paciente como
+  «Claude (conector)» (sale en su Historial), una vez cada 10 min por paciente.
+- `crm.service`: se exportan `getCampanasMap`/`etiquetaCampana` (sin cambio de comportamiento).
+- Verificación: typecheck, lint, unit back 188, integración nueva `mcp-agenda-pacientes.test.ts` (7:
+  hora de Chile, canceladas, horas libres partidas por la cita, búsqueda por RUT/teléfono/sin tildes,
+  sin ficha clínica, historial una vez, otra clínica invisible). Rotos a propósito: alergias en la
+  respuesta, agenda en UTC, sin el límite del historial y enum local sin un estado → los 4 en rojo.
+
 ## 2026-12-12 — Conector de Claude por URL + página «Conectar con Claude»
 
 El dueño no encontraba cómo conectar Cláriva a su Claude: la API key vivía al fondo del modal de

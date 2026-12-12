@@ -8,6 +8,8 @@ import { baseApiAbsoluta, comandoClaudeCode, enlaceConector } from '@/lib/conect
 // ahora basta pegar un enlace en Claude → Conectores. La key es la misma de siempre: se
 // guarda hasheada y se muestra UNA vez, así que el enlace solo se ve al generarlo.
 const QUE_PUEDE = [
+  'La agenda de cualquier día o semana (citas, estado, profesional y paciente) y las horas libres de cada profesional.',
+  'Buscar pacientes por nombre, RUT o teléfono y ver sus datos de contacto, citas, planes de tratamiento, saldo y pagos. La ficha clínica (alergias, antecedentes, evoluciones) no se comparte, y cada consulta queda en el historial del paciente.',
   'Buscar leads por estado, origen, campaña o fecha, y ver el detalle de cada uno con las respuestas del formulario.',
   'El embudo del CRM y las estadísticas de la clínica (pacientes, citas de hoy y de la semana).',
   'Cuánto se cobró de verdad por cada campaña de Meta, y los pagos de un paciente.',
@@ -89,7 +91,7 @@ export function ConectarClaude() {
                 <li>En Claude (web o app de escritorio), abre <span className="font-medium">Configuración → Conectores</span>.</li>
                 <li>Toca <span className="font-medium">Agregar conector personalizado</span>.</li>
                 <li>Nombre: <span className="font-medium">Cláriva</span>. URL: pega el enlace. Toca <span className="font-medium">Agregar</span>.</li>
-                <li>En una conversación nueva, activa Cláriva en el menú de herramientas y pregúntale, por ejemplo: <i>«¿Cuántos leads entraron esta semana y de qué campaña?»</i></li>
+                <li>En una conversación nueva, activa Cláriva en el menú de herramientas y pregúntale, por ejemplo: <i>«¿Qué pacientes tengo mañana y qué horas quedan libres?»</i></li>
               </ol>
               <p className="text-[11px] text-slate-400 mt-2">Si tu Claude es de un plan de equipo, quien administra la organización es quien agrega el conector.</p>
             </div>

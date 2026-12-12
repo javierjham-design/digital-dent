@@ -1,7 +1,7 @@
 # Cláriva · Servidor MCP
 
-Permite que **Claude** (Desktop o Code) consulte, en modo **solo lectura**, los
-leads del CRM y las estadísticas de tu clínica en Cláriva.
+Permite que **Claude** (Desktop o Code) consulte, en modo **solo lectura**, la
+agenda, los pacientes, los leads del CRM y las estadísticas de tu clínica en Cláriva.
 
 - **Solo lectura.** No crea ni modifica nada.
 - **Acotado a tu clínica.** Se autentica con una API key propia; no ve datos de otras clínicas.
@@ -19,6 +19,10 @@ leads del CRM y las estadísticas de tu clínica en Cláriva.
 | `pagos_paciente` | Pagos y plan de un paciente por id: nº de cobros, total cobrado, valor del plan y fecha del primer cobro (enriquece `ver_lead`). |
 | `asistencia_por_campana` | No-show / show-rate por campaña: agendados, asistidos, no_asistió, pendientes + `tasa_asistencia` / `tasa_noshow`. Filtros `desde`/`hasta`. |
 | `no_shows` | Lista de no-shows recientes para **recaptura** (nombre, teléfono, campaña, fecha de la cita, leadId, flag `recaptura_enviada`). Sin rango, últimos 30 días. |
+| `ver_agenda` | Citas de un rango (por defecto hoy, máx. 31 días) en hora de la clínica: hora, estado, profesional, box, paciente, notas; conteos por estado y profesional. Filtros `profesional`, `estado`, `incluir_canceladas`. |
+| `horas_disponibles` | Horas libres por profesional y día (máx. 14 días) en tramos continuos, para una duración dada (30 min por defecto). Mismo cálculo que el agendamiento online. |
+| `buscar_pacientes` | Pacientes por nombre, RUT, teléfono, email o nº de ficha (hasta 25), con última y próxima cita. |
+| `ver_paciente` | Datos administrativos de un paciente: contacto, previsión, origen CRM, citas, planes (acciones, total, abonado, saldo), pagos y comentarios. **Sin ficha clínica** (alergias, antecedentes, evoluciones). Cada consulta queda en el Historial del paciente como «Claude (conector)». |
 
 ## Lo más simple: por URL, sin instalar nada
 

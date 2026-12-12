@@ -2,6 +2,7 @@ import type { TenantClient } from '@/db/tenant'
 import { AppError, badRequest } from '@/lib/errors'
 import { log, serializeError } from '@/lib/logger'
 import * as crmSvc from '@/services/crm.service'
+import * as clinicaSvc from '@/services/ext-clinica.service'
 import { estadisticasPlataforma } from '@/services/ext.service'
 
 // Conector REMOTO de Claude: MCP sobre HTTP (JSON-RPC, respuesta JSON). Son las mismas
@@ -29,6 +30,7 @@ const rango = (a: Args) => ({ desde: texto(a.desde), hasta: texto(a.hasta) })
 
 const FECHA_DESDE = { type: 'string', description: 'fecha inicio YYYY-MM-DD (hora de Chile)' }
 const FECHA_HASTA = { type: 'string', description: 'fecha fin YYYY-MM-DD (hora de Chile)' }
+const PROFESIONAL = { type: 'string', description: 'nombre (o parte) del profesional' }
 const SIN_ARGS = { type: 'object', properties: {}, additionalProperties: false }
 const SOLO_RANGO = { type: 'object', properties: { desde: FECHA_DESDE, hasta: FECHA_HASTA }, additionalProperties: false }
 
@@ -99,11 +101,58 @@ export const HERRAMIENTAS: Herramienta[] = [
     inputSchema: SOLO_RANGO,
     run: (db, a) => crmSvc.listarNoShowsRecaptura(db, rango(a)),
   },
+  {
+    name: 'ver_agenda',
+    title: 'Ver la agenda',
+    description: 'Citas de la agenda en un rango de días (por defecto HOY; máximo 31 días), en hora de la clínica: día, hora, duración, estado, profesional, box, paciente (id, nombre, teléfono), tipo y notas de la cita, con conteos por estado y por profesional. Filtros opcionales por profesional (nombre o parte) y estado. Las canceladas se omiten salvo que se pidan.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        desde: FECHA_DESDE,
+        hasta: FECHA_HASTA,
+        profesional: PROFESIONAL,
+        estado: { type: 'string', enum: clinicaSvc.ESTADOS_CITA, description: 'PENDIENTE = Agendada, CONFIRMADA = Notificado por WhatsApp, CONFIRMADO = Confirmado por el paciente, EN_ESPERA, EN_ATENCION, ATENDIDA, NO_ASISTIO, CANCELADA' },
+        incluir_canceladas: { type: 'boolean', description: 'true para listar también las canceladas' },
+      },
+      additionalProperties: false,
+    },
+    run: (db, a) => clinicaSvc.verAgenda(db, { ...rango(a), profesional: texto(a.profesional), estado: texto(a.estado), incluirCanceladas: a.incluir_canceladas === true }),
+  },
+  {
+    name: 'horas_disponibles',
+    title: 'Horas disponibles',
+    description: 'Horas libres para agendar, por profesional y día (por defecto HOY; máximo 14 días): el horario de cada profesional menos sus citas, bloqueos y las horas ya pasadas. Devuelve tramos continuos ("09:00–12:30") donde cabe una cita de la duración pedida (30 min por defecto). Mismo cálculo que el agendamiento online.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        desde: FECHA_DESDE,
+        hasta: FECHA_HASTA,
+        profesional: PROFESIONAL,
+        duracion_min: { type: 'integer', minimum: 5, maximum: 240, description: 'duración de la cita en minutos (por defecto 30)' },
+      },
+      additionalProperties: false,
+    },
+    run: (db, a) => clinicaSvc.horasDisponibles(db, { ...rango(a), profesional: texto(a.profesional), duracionMin: Number(a.duracion_min) || undefined }),
+  },
+  {
+    name: 'buscar_pacientes',
+    title: 'Buscar pacientes',
+    description: 'Busca pacientes de la clínica por nombre, apellido, RUT o documento, teléfono, email o nº de ficha (sin importar tildes ni mayúsculas). Devuelve hasta 25 con id, documento, teléfono, email, edad, previsión, última y próxima cita. Con el id, ver_paciente da el detalle.',
+    inputSchema: { type: 'object', properties: { q: { type: 'string', description: 'nombre, RUT, teléfono, email o nº de ficha (mínimo 2 caracteres)' } }, required: ['q'], additionalProperties: false },
+    run: (db, a) => clinicaSvc.buscarPacientes(db, requerido(a.q, 'q')),
+  },
+  {
+    name: 'ver_paciente',
+    title: 'Ver un paciente',
+    description: 'Datos de un paciente por id: contacto, previsión, observaciones, origen en el CRM (campaña), próximas y últimas citas, planes de tratamiento con sus acciones (valor, estado, total, abonado y saldo), pagos y comentarios administrativos. NO incluye la ficha clínica (alergias, antecedentes, diagnósticos, evoluciones). La consulta queda en el historial del paciente.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'id del paciente (de buscar_pacientes, ver_agenda o el pacienteId de un lead)' } }, required: ['id'], additionalProperties: false },
+    run: (db, a) => clinicaSvc.verPaciente(db, requerido(a.id, 'id')),
+  },
 ]
 const POR_NOMBRE = new Map(HERRAMIENTAS.map((h) => [h.name, h]))
 
-const SERVIDOR = { name: 'clariva', title: 'Cláriva', version: '1.1.0' }
-const INSTRUCCIONES = 'Datos de SOLO LECTURA de una clínica en Cláriva (Chile): leads del CRM, campañas de Meta, citas, asistencia y pagos. Fechas YYYY-MM-DD en hora de Chile; montos en pesos chilenos (CLP) enteros.'
+const SERVIDOR = { name: 'clariva', title: 'Cláriva', version: '1.2.0' }
+const INSTRUCCIONES = 'Datos de SOLO LECTURA de una clínica en Cláriva (Chile): agenda y horas libres, pacientes (datos administrativos, citas, planes y pagos), leads del CRM, campañas de Meta y asistencia. Para un paciente por nombre, búscalo con buscar_pacientes y usa su id en ver_paciente. Fechas YYYY-MM-DD y horas en hora de la clínica (ya convertidas); montos en pesos chilenos (CLP) enteros.'
 // Un lote JSON-RPC sin tope es amplificación: un POST barato con miles de llamadas a la base.
 export const MAX_LOTE = 10
 
