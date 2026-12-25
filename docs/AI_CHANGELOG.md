@@ -36,8 +36,10 @@ cuántas piezas necesita. Encargo: `docs/PROMPT_CRM_RESPUESTAS_FORMULARIO.md`.
   Make (su schema no trae `camposExtra`, así que por ahí no llegan respuestas).
 - **Despliegue:** la columna la agrega el `prestart` (`migrate:tenants`) antes de arrancar el
   código nuevo. Pre-chequeo de solo lectura (`prisma migrate diff` por base): en las 3 bases
-  (clinica-montenegro, digital-dent, orodent) la única diferencia era el `ADD COLUMN`. Correr
-  `migrate:tenants -- --strict` a mano desde local lo bloqueó el clasificador de permisos.
+  (clinica-montenegro, digital-dent, orodent) la única diferencia era el `ADD COLUMN`. Desplegado
+  `5fd12f9` (PR #2): el prestart dio `3/3 OK` y el mismo diff, re-corrido después, dio «sin
+  diferencias» en las 3 bases. `/health` 200; probado en una demo de prod (chips, filtro, ficha,
+  CSV, celular) sin tocar digital-dent.
 - Verificación: typecheck back/front, lint back/front/shared, unit back 212 (24 nuevos en
   `respuestas-lead.test.ts`), integración 259 (9 nuevos en `crm-respuestas-formulario.test.ts`:
   lead nuevo, prótesis vacío, reingreso cambia plazo, respeta piezas editadas, conserva plazo sin
@@ -45,7 +47,10 @@ cuántas piezas necesita. Encargo: `docs/PROMPT_CRM_RESPUESTAS_FORMULARIO.md`.
   contrato 311, front 6 + build. Rotos a propósito: sin quitar tildes, reingreso pisando piezas,
   filtro fuera del `where`, fusión sin `camposExtra`, PATCH sin validar, backfill pisando columnas
   llenas → todos en rojo.
-- **Pendiente:** `--apply` del backfill en producción espera el OK de Javier (antes, backup fresco).
+- **Backfill aplicado en digital-dent** (OK de Javier, tras backup manual 4/4 OK de las 20:39 UTC):
+  245 plazos (INMEDIATO 59, PROXIMOS_MESES 84, CONSULTANDO 102) y 3443 piezas escritos; 4 leads
+  con piezas ya cargadas no se tocaron. Re-simulado: 0 por llenar; `updatedAt` sin cambios. Las
+  preguntas «¿qué es lo que más te molesta hoy?» (783 + 95 de prótesis) no tienen columna.
 
 ## 2026-12-12 — Conector de Claude: agenda y pacientes (4 herramientas nuevas)
 

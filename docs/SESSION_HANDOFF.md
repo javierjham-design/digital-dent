@@ -11,8 +11,9 @@ El listado del CRM muestra, sin abrir la ficha, **para cuándo** quiere el trata
 derivan de `camposExtra` en `ingestarLeadMetaInterno` con `lib/respuestas-lead.ts` (pregunta por su
 texto, no por key/form_id). El reingreso actualiza el plazo y no pisa piezas editadas a mano; la
 fusión de duplicados ya no pierde respuestas. Columna aditiva aplicada por el `prestart` del deploy.
-**Pendiente del dueño:** `npx tsx src/scripts/backfill-respuestas-lead.ts digital-dent --apply`
-para los leads que ya estaban (decide con los conteos de la simulación; antes de aplicar, backup fresco).
+**En producción** (`5fd12f9`, columna verificada en las 3 bases). **Backfill ya aplicado en
+digital-dent** (245 plazos, 3443 piezas; idempotente). Otra clínica con formulario de Meta:
+`npx tsx src/scripts/backfill-respuestas-lead.ts <slug>` (simula) y `--apply` tras backup fresco.
 Detalle en `AI_CHANGELOG.md` 2026-12-25.
 
 ## Trabajo previo: Conector de Claude por URL + agenda y pacientes (2026-12-12)
