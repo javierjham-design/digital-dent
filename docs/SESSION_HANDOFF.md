@@ -3,7 +3,19 @@
 > **Leé este archivo PRIMERO al iniciar una sesión.** Resume dónde quedó el trabajo,
 > sin depender del historial de chat anterior. Rama de trabajo/deploy: `arch/split-frontend-backend`.
 
-## Último trabajo: Conector de Claude por URL + agenda y pacientes (2026-12-12)
+## Último trabajo: plazo y piezas del formulario de Meta como columnas del CRM (2026-12-25)
+
+El listado del CRM muestra, sin abrir la ficha, **para cuándo** quiere el tratamiento cada lead
+(`Lead.plazoTratamiento`: INMEDIATO / PROXIMOS_MESES / CONSULTANDO) y **cuántas piezas** necesita
+(`piezasReemplazar`), con filtro «Plazo» (en el servidor, combinable) y columnas en el Excel. Se
+derivan de `camposExtra` en `ingestarLeadMetaInterno` con `lib/respuestas-lead.ts` (pregunta por su
+texto, no por key/form_id). El reingreso actualiza el plazo y no pisa piezas editadas a mano; la
+fusión de duplicados ya no pierde respuestas. Columna aditiva aplicada por el `prestart` del deploy.
+**Pendiente del dueño:** `npx tsx src/scripts/backfill-respuestas-lead.ts digital-dent --apply`
+para los leads que ya estaban (decide con los conteos de la simulación; antes de aplicar, backup fresco).
+Detalle en `AI_CHANGELOG.md` 2026-12-25.
+
+## Trabajo previo: Conector de Claude por URL + agenda y pacientes (2026-12-12)
 
 Cláriva se conecta a Claude pegando un enlace (Claude → Configuración → Conectores → Agregar
 conector personalizado): `POST /api/v1/mcp/:key`, mismas 12 herramientas de solo lectura que

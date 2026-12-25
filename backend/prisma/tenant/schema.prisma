@@ -1028,6 +1028,7 @@ model Lead {
   tratamiento         String? // tratamiento de interés (Implantes, Ortodoncia, etc.)
   piezasReemplazar    String? // dato dental de la campaña (piezas a reemplazar)
   tiempoDesdePerdida  String? // hace cuánto perdió la(s) pieza(s)
+  plazoTratamiento    String? // INMEDIATO | PROXIMOS_MESES | CONSULTANDO (del formulario de Meta)
   estado              String     @default("NUEVO") // NUEVO | CONTACTADO | AGENDADO | CONVERTIDO | PERDIDO
   origen              String     @default("FORMULARIO") // FORMULARIO | META | INSTAGRAM | AGENDA_ONLINE | MANUAL | OTRO
   campana             String?

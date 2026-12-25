@@ -7,6 +7,7 @@ import type { DoctorDTO } from '@shared/types'
 import { useAuth } from '@/hooks/useAuth'
 import { ApiError } from '@/services/api'
 import { respuestasFormulario } from '@/lib/formulario-meta'
+import { PLAZOS_TRATAMIENTO, PLAZO_LABELS, esPlazoTratamiento, type PlazoTratamiento } from '@shared/constants/plazo-tratamiento'
 
 const MOTIVOS = ['Consulta diagnóstico', 'Control', 'Detartraje / Profilaxis', 'Obturación', 'Endodoncia', 'Exodoncia', 'Ortodoncia', 'Blanqueamiento', 'Implantes', 'Urgencia', 'Otro']
 const DURACIONES = [15, 30, 45, 60, 90, 120]
@@ -41,6 +42,13 @@ const chip = 'shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full'
 const agendoOnline = (l: Lead) => Boolean(l.agendaFuente && l.agendaFuente !== 'CRM')
 // Nombre visible de campaña de un lead (etiqueta renombrada del backend, o campaña cruda).
 const campanaDe = (l: Lead) => l.campanaLabel ?? l.campana ?? '(Sin campaña)'
+// Plazo del formulario de Meta: "lo antes posible" resalta para llamarlos primero.
+const PLAZO_TONO: Record<PlazoTratamiento, string> = {
+  INMEDIATO: 'bg-orange-500 text-white',
+  PROXIMOS_MESES: 'bg-amber-100 text-amber-800',
+  CONSULTANDO: 'bg-slate-100 text-slate-500',
+}
+const plazoLabel = (p?: string | null) => (esPlazoTratamiento(p) ? PLAZO_LABELS[p] : '')
 
 // Link de WhatsApp con el mensaje base (configurable) prellenado, para escribirle
 // al lead sin copiar el número. Devuelve null si no hay teléfono válido.
@@ -80,6 +88,8 @@ function exportarExcel(rows: Lead[], nombre: string) {
     ['Campaña', (l) => campanaDe(l)],
     ['Motivo', (l) => l.motivo ?? ''],
     ['Tratamiento', (l) => l.tratamiento ?? ''],
+    ['Plazo', (l) => plazoLabel(l.plazoTratamiento)],
+    ['Piezas a reemplazar', (l) => l.piezasReemplazar ?? ''],
     ['Recibido', (l) => (l.createdAt ? fecha(l.createdAt) : '')],
     ['Hora agendada', (l) => (l.fechaAgenda ? fecha(l.fechaAgenda) : '')],
     ['Asistió', (l) => (l.asistio === true ? 'Sí' : l.asistio === false ? 'No' : '')],
@@ -132,6 +142,7 @@ export function Crm() {
   const [campanas, setCampanas] = useState<CampanaItem[]>([])
   const [cargando, setCargando] = useState(true)
   const [estado, setEstado] = useState<string>('')
+  const [plazo, setPlazo] = useState<string>('')
   const [campana, setCampana] = useState<string>('') // clave de campaña seleccionada ('' = todas)
   const [q, setQ] = useState('')
   const [desde, setDesde] = useState(ymdHace(30)) // siempre visible: últimos 30 días
@@ -160,15 +171,18 @@ export function Crm() {
   // "Sin leads…" y la clínica creía que no había nada que gestionar.
   const [errorCarga, setErrorCarga] = useState(false)
   const cargar = () => {
-    crmService.leads({ estado: estado || undefined, campana: campana || undefined, q: q.trim().length >= 2 ? q.trim() : undefined, desde: desde || undefined, hasta: hasta || undefined })
+    crmService.leads({ estado: estado || undefined, plazo: plazo || undefined, campana: campana || undefined, q: q.trim().length >= 2 ? q.trim() : undefined, desde: desde || undefined, hasta: hasta || undefined })
       .then((r) => { setLeads(r); setErrorCarga(false) }).catch(() => setErrorCarga(true)).finally(() => setCargando(false))
     crmService.resumen().then(setResumen).catch(() => {})
   }
   const cargarCampanas = () => crmService.campanas({ desde: desde || undefined, hasta: hasta || undefined }).then((r) => setCampanas(r.campanas)).catch(() => {})
-  useEffect(() => { const t = setTimeout(cargar, 250); return () => clearTimeout(t) }, [estado, campana, q, desde, hasta]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const t = setTimeout(cargar, 250); return () => clearTimeout(t) }, [estado, plazo, campana, q, desde, hasta]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { cargarCampanas() }, [desde, hasta]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const visibles = leads.filter((l) => (!soloSinGestionar || l.sinGestionar) && (!soloReingresos || l.esReingreso))
+  // Las clínicas médicas y estéticas usan este mismo CRM sin esa pregunta: el selector aparece
+  // solo si algún lead cargado trae plazo, o si el filtro ya está puesto.
+  const hayPlazos = plazo !== '' || leads.some((l) => esPlazoTratamiento(l.plazoTratamiento))
   const verSinGestionar = () => { setSoloSinGestionar(true); aplicarPreset('todo') } // amplía el rango para ver todos
 
   if (!puedeCrm) return (
@@ -248,6 +262,13 @@ export function Crm() {
           <option value="">Todos los estados</option>
           {ESTADOS.map((e) => <option key={e.k} value={e.k}>{e.l}</option>)}
         </select>
+        {hayPlazos && (
+          <select value={plazo} onChange={(e) => setPlazo(e.target.value)} aria-label="Plazo"
+            className={`px-3 py-2.5 border rounded-xl text-sm bg-white ${plazo ? 'border-orange-300 text-orange-700' : 'border-slate-200 text-slate-600'}`}>
+            <option value="">Todos los plazos</option>
+            {PLAZOS_TRATAMIENTO.map((p) => <option key={p} value={p}>{PLAZO_LABELS[p]}</option>)}
+          </select>
+        )}
         {puedeCrm && <button onClick={() => setModal('campanas')} className="px-3 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-600 text-sm font-medium rounded-xl">Renombrar campañas</button>}
         <button onClick={() => setSoloReingresos((v) => !v)}
           className={`px-3 py-2.5 rounded-xl text-sm font-medium border ${soloReingresos ? 'bg-amber-100 text-amber-700 border-amber-200' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
@@ -262,7 +283,7 @@ export function Crm() {
 
       <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
         {cargando ? <p className="px-5 py-10 text-center text-slate-500 text-sm">Cargando…</p>
-          : visibles.length === 0 ? <p className="px-5 py-10 text-center text-slate-500 text-sm">{soloSinGestionar ? 'No hay leads sin gestionar 🎉' : `Sin leads ${estado ? 'en este estado' : 'en este período'}. Ajusta el rango o comparte tu formulario.`}</p>
+          : visibles.length === 0 ? <p className="px-5 py-10 text-center text-slate-500 text-sm">{soloSinGestionar ? 'No hay leads sin gestionar 🎉' : `Sin leads ${estado || plazo ? 'con estos filtros' : 'en este período'}. Ajusta el rango o comparte tu formulario.`}</p>
           : visibles.map((l) => {
             const ec = estadoCfg(l.estado)
             const oc = origenCfg(l.origen)
@@ -273,6 +294,8 @@ export function Crm() {
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <p className="font-semibold text-slate-800 truncate">{l.nombre} {l.apellido ?? ''}</p>
                       <span className={`${chip} ${oc.c}`}>{oc.l}</span>
+                      {esPlazoTratamiento(l.plazoTratamiento) && <span className={`${chip} ${PLAZO_TONO[l.plazoTratamiento]}`} title="Para cuándo quiere el tratamiento">{PLAZO_LABELS[l.plazoTratamiento]}</span>}
+                      {l.piezasReemplazar && <span className={`${chip} max-w-[11rem] truncate bg-teal-50 text-teal-700`} title={`Piezas a reemplazar: ${l.piezasReemplazar}`}>🦷 {l.piezasReemplazar}</span>}
                       {(l.campanaKey || l.campana) && <span className={`${chip} bg-indigo-100 text-indigo-700`} title="Campaña / formulario">🎯 {campanaDe(l)}</span>}
                       {l.esReingreso && <span className={`${chip} bg-amber-100 text-amber-700`} title={`Volvió a consultar${l.ultimoIngresoAt ? ` · ${fecha(l.ultimoIngresoAt)}` : ''}`}>↩ Reingreso{(l.vecesIngresado ?? 1) > 2 ? ` ×${l.vecesIngresado}` : ''}</span>}
                       {l.sinGestionar && <span className={`${chip} bg-rose-100 text-rose-700`}>⏰ Sin gestionar{l.ultimaGestionAt ? ` · ${diasDesde(l.ultimaGestionAt)}d` : ''}</span>}
@@ -320,8 +343,8 @@ function LeadDetalle({ lead, waPlantilla, clinicaNombre, onClose, onChanged, not
   const [busy, setBusy] = useState(false)
   const [agendando, setAgendando] = useState(false)
   const [verTracking, setVerTracking] = useState(false)
-  const [ed, setEd] = useState({ tratamiento: '', piezasReemplazar: '', tiempoDesdePerdida: '', fechaAgenda: '' })
-  const refrescar = () => crmService.lead(lead.id).then((l) => { setFull(l); setEd({ tratamiento: l.tratamiento ?? '', piezasReemplazar: l.piezasReemplazar ?? '', tiempoDesdePerdida: l.tiempoDesdePerdida ?? '', fechaAgenda: toLocalInput(l.fechaAgenda) }) }).catch(() => {})
+  const [ed, setEd] = useState({ tratamiento: '', piezasReemplazar: '', plazoTratamiento: '', tiempoDesdePerdida: '', fechaAgenda: '' })
+  const refrescar = () => crmService.lead(lead.id).then((l) => { setFull(l); setEd({ tratamiento: l.tratamiento ?? '', piezasReemplazar: l.piezasReemplazar ?? '', plazoTratamiento: esPlazoTratamiento(l.plazoTratamiento) ? l.plazoTratamiento : '', tiempoDesdePerdida: l.tiempoDesdePerdida ?? '', fechaAgenda: toLocalInput(l.fechaAgenda) }) }).catch(() => {})
   useEffect(() => { refrescar() }, [lead.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function cambiarEstado(e: string) {
@@ -331,6 +354,7 @@ function LeadDetalle({ lead, waPlantilla, clinicaNombre, onClose, onChanged, not
     try {
       await crmService.actualizar(lead.id, {
         tratamiento: ed.tratamiento.trim() || null, piezasReemplazar: ed.piezasReemplazar.trim() || null,
+        plazoTratamiento: ed.plazoTratamiento || null,
         tiempoDesdePerdida: ed.tiempoDesdePerdida.trim() || null, fechaAgenda: ed.fechaAgenda ? new Date(ed.fechaAgenda).toISOString() : null,
       })
       refrescar(); notify('Datos guardados')
@@ -426,8 +450,12 @@ function LeadDetalle({ lead, waPlantilla, clinicaNombre, onClose, onChanged, not
         <div className="grid grid-cols-2 gap-2">
           <input value={ed.tratamiento} onChange={(e) => setEd((s) => ({ ...s, tratamiento: e.target.value }))} placeholder="Tratamiento de interés" className={inp} />
           <input value={ed.piezasReemplazar} onChange={(e) => setEd((s) => ({ ...s, piezasReemplazar: e.target.value }))} placeholder="Piezas a reemplazar" className={inp} />
+          <select value={ed.plazoTratamiento} onChange={(e) => setEd((s) => ({ ...s, plazoTratamiento: e.target.value }))} aria-label="Plazo" className={`${inp} bg-white ${ed.plazoTratamiento ? 'text-slate-800' : 'text-slate-400'}`}>
+            <option value="">Plazo: sin dato</option>
+            {PLAZOS_TRATAMIENTO.map((p) => <option key={p} value={p}>{PLAZO_LABELS[p]}</option>)}
+          </select>
           <input value={ed.tiempoDesdePerdida} onChange={(e) => setEd((s) => ({ ...s, tiempoDesdePerdida: e.target.value }))} placeholder="Tiempo desde pérdida" className={inp} />
-          <input type="datetime-local" value={ed.fechaAgenda} onChange={(e) => setEd((s) => ({ ...s, fechaAgenda: e.target.value }))} className={inp} />
+          <input type="datetime-local" value={ed.fechaAgenda} onChange={(e) => setEd((s) => ({ ...s, fechaAgenda: e.target.value }))} className={`${inp} col-span-2`} />
         </div>
         <div className="flex items-center justify-between mt-2">
           <div className="flex items-center gap-2">

@@ -11,6 +11,8 @@ import { rangoFechasUtc } from '@/lib/tz'
 import { log, serializeError } from '@/lib/logger'
 import { captureError } from '@/lib/observability'
 import { siguienteNumero } from '@/lib/correlativo'
+import { derivarRespuestasLead } from '@/lib/respuestas-lead'
+import { PLAZOS_TRATAMIENTO, esPlazoTratamiento } from '@shared/constants/plazo-tratamiento'
 
 const ESTADOS = ['NUEVO', 'CONTACTADO', 'AGENDADO', 'CONVERTIDO', 'PERDIDO']
 // Etapa del embudo (estado del lead) → nombre del evento de CRM que Meta espera.
@@ -308,9 +310,12 @@ export async function dispararEtapaCrmMeta(db: TenantClient, leadId: string, eve
 
 // ── Listado + detalle ─────────────────────────────────────────────────────────
 
-export async function listarLeads(db: TenantClient, f: { estado?: string; origen?: string; campana?: string; q?: string; desde?: string; hasta?: string; reingresos?: boolean }) {
+export async function listarLeads(db: TenantClient, f: { estado?: string; origen?: string; campana?: string; q?: string; desde?: string; hasta?: string; reingresos?: boolean; plazo?: string }) {
   const where: Record<string, unknown> = {}
   if (f.estado && ESTADOS.includes(f.estado)) where.estado = f.estado
+  // En el servidor y no en pantalla: el listado corta en 500 y un filtro local dejaría fuera
+  // a los "lo antes posible" más antiguos sin avisar.
+  if (esPlazoTratamiento(f.plazo)) where.plazoTratamiento = f.plazo
   if (f.origen) where.origen = f.origen
   if (f.reingresos) where.vecesIngresado = { gt: 1 }
   // Rango de fechas interpretado en hora de la clínica (America/Santiago), no en
@@ -680,6 +685,7 @@ export async function construirReingreso(db: TenantClient, existente: LeadReingr
 export interface CrearLeadInput {
   nombre: string; apellido?: string; telefono?: string; email?: string; rut?: string
   motivo?: string; tratamiento?: string; piezasReemplazar?: string; tiempoDesdePerdida?: string
+  plazoTratamiento?: string
   origen?: string; campana?: string; externalId?: string; leadgenId?: string
   formularioId?: string
   utmSource?: string; utmMedium?: string; utmCampaign?: string; utmContent?: string; utmTerm?: string
@@ -767,6 +773,7 @@ export async function crearLead(
       email: clean(input.email), rut: clean(input.rut), motivo: clean(input.motivo),
       tratamiento: clean(input.tratamiento), piezasReemplazar: clean(input.piezasReemplazar),
       tiempoDesdePerdida: clean(input.tiempoDesdePerdida),
+      plazoTratamiento: esPlazoTratamiento(input.plazoTratamiento) ? input.plazoTratamiento : null,
       origen: (input.origen || 'FORMULARIO').toUpperCase(), campana: clean(input.campana),
       externalId: clean(input.externalId), leadgenId: clean(input.leadgenId),
       formularioId: clean(input.formularioId), camposExtra: clean(input.camposExtra),
@@ -903,6 +910,14 @@ async function ingestarLeadMetaInterno(db: TenantClient, input: IngestaMetaInput
     if (!existente.utmContent && utmContent) data.utmContent = utmContent
     const extra = fusionarCamposExtra(existente.camposExtra, input.camposExtra)
     if (extra) data.camposExtra = extra
+    // El plazo es lo último que respondió. Las piezas, en cambio, recepción las edita a mano:
+    // solo se reemplazan si están vacías o siguen siendo lo que salió del formulario anterior.
+    const nuevas = derivarRespuestasLead(input.camposExtra)
+    if (nuevas.plazoTratamiento) data.plazoTratamiento = nuevas.plazoTratamiento
+    const piezasActuales = existente.piezasReemplazar?.trim()
+    if (nuevas.piezasReemplazar && (!piezasActuales || piezasActuales === derivarRespuestasLead(existente.camposExtra).piezasReemplazar)) {
+      data.piezasReemplazar = nuevas.piezasReemplazar
+    }
     const lead = await db.lead.update({ where: { id: existente.id }, data })
     // Reingreso de un contacto del Formulario Instantáneo → reingresa al embudo de
     // CRM en Meta con el evento "lead" (event_id por ciclo, no se deduplica).
@@ -913,9 +928,11 @@ async function ingestarLeadMetaInterno(db: TenantClient, input: IngestaMetaInput
   // Nuevo lead del formulario Meta. NO se emite el evento "Lead" por CAPI: Meta ya
   // lo contó al enviarse el formulario (evitar doble conteo). El evento Schedule se
   // dispara luego, al pasar a AGENDADO, ya atado al leadgen_id.
+  const respuestas = derivarRespuestasLead(input.camposExtra)
   const lead = await crearLead(db, {
     nombre: input.nombre, apellido: input.apellido, telefono: input.telefono, email: input.email, rut: input.rut,
     motivo: input.motivo, tratamiento: input.tratamiento, camposExtra: input.camposExtra,
+    piezasReemplazar: respuestas.piezasReemplazar, plazoTratamiento: respuestas.plazoTratamiento,
     origen: 'META_FORM', leadgenId,
     formularioId: input.formId,
     // Sin campaña real → el FORMULARIO es la "campaña" (se ve como chip y se renombra/filtra).
@@ -937,6 +954,11 @@ export async function actualizarLead(db: TenantClient, actor: JwtPayload, id: st
   }
   if (body.fechaAgenda !== undefined) { const d = body.fechaAgenda ? new Date(String(body.fechaAgenda)) : null; data.fechaAgenda = d && !Number.isNaN(d.getTime()) ? d : null }
   if (body.asistio !== undefined) data.asistio = body.asistio === null ? null : Boolean(body.asistio)
+  if (body.plazoTratamiento !== undefined) {
+    if (body.plazoTratamiento === null || body.plazoTratamiento === '') data.plazoTratamiento = null
+    else if (esPlazoTratamiento(body.plazoTratamiento)) data.plazoTratamiento = body.plazoTratamiento
+    else throw badRequest(`Plazo inválido. Use: ${PLAZOS_TRATAMIENTO.join(', ')} o vacío`)
+  }
   data.ultimaGestionAt = new Date() // toda edición manual cuenta como gestión
   let cambioEstado: string | null = null
   if (typeof body.estado === 'string') {
@@ -1412,6 +1434,17 @@ export async function fusionarLeadsDuplicados(db: TenantClient): Promise<MergeDu
       await db.leadNota.updateMany({ where: { leadId: d.id }, data: { leadId: canonico.id } }).catch(() => {})
       await db.lead.delete({ where: { id: d.id } }).catch(() => {})
       fusionados++
+    }
+    // Respuestas del formulario: el que queda conserva las de todos (en la misma pregunta gana
+    // la más reciente) y completa plazo y piezas si no los tenía. Antes se borraban con el duplicado.
+    const porIngreso = [...arr].sort((a, b) => (a.ultimoIngresoAt ?? a.createdAt).getTime() - (b.ultimoIngresoAt ?? b.createdAt).getTime())
+    const extra = porIngreso.reduce<string | null>((acc, l) => fusionarCamposExtra(acc, l.camposExtra) ?? acc, null)
+    if (extra && extra !== canonico.camposExtra) data.camposExtra = extra
+    const derivadas = derivarRespuestasLead(extra ?? canonico.camposExtra)
+    for (const k of ['piezasReemplazar', 'plazoTratamiento'] as const) {
+      if (canonico[k]?.trim()) continue
+      const v = [...porIngreso].reverse().find((l) => l.id !== canonico.id && l[k]?.trim())?.[k] ?? derivadas[k]
+      if (v) data[k] = v
     }
     data.notas = { create: { tipo: 'SISTEMA', texto: `Fusionados ${dups.length} duplicado(s) por identidad (mismo teléfono/email). Se conservó este registro canónico.` } }
     await db.lead.update({ where: { id: canonico.id }, data }).catch(() => {})

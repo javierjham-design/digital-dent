@@ -5,6 +5,48 @@
 
 ---
 
+## 2026-12-25 — CRM: plazo y piezas del formulario de Meta como columnas del listado
+
+Recepción tenía que abrir cada ficha para saber para cuándo quiere el tratamiento cada lead y
+cuántas piezas necesita. Encargo: `docs/PROMPT_CRM_RESPUESTAS_FORMULARIO.md`.
+
+- **Schema (aditivo):** `Lead.plazoTratamiento String?` (`INMEDIATO | PROXIMOS_MESES | CONSULTANDO`).
+  `init.sql` regenerado. Valores y etiquetas en `shared/constants/plazo-tratamiento.ts`.
+- **`lib/respuestas-lead.ts`** (nuevo, puro): `derivarRespuestasLead(camposExtra)` reconoce la
+  pregunta por su texto normalizado (sin tildes, `¿?` ni `_`), no por la key ni el form_id: plazo =
+  "cuando" + "tratamiento"/"realizar"; piezas = "cuantas piezas". `lo_antes_posible` → INMEDIATO,
+  meses → PROXIMOS_MESES, consultando/cotizando → CONSULTANDO; piezas legibles («2 a 3 piezas»). Lo
+  que no reconoce queda vacío (el crudo sigue en `camposExtra`).
+- **`crm.service`:** `ingestarLeadMetaInterno` (webhook, reproceso manual e intake de Make) guarda
+  ambas columnas en el lead nuevo; en el reingreso el plazo pasa a la respuesta más reciente y las
+  piezas se reemplazan solo si estaban vacías o seguían siendo lo derivado del formulario anterior
+  (lo que escribió recepción no se pisa). `fusionarLeadsDuplicados` ya no pierde las respuestas del
+  duplicado: fusiona `camposExtra` (gana la más reciente) y completa plazo/piezas vacíos.
+  `listarLeads` filtra `plazo` en el `where` (el listado corta en 500); `actualizarLead` edita
+  `plazoTratamiento` validando los tres valores o `null` (400 si no).
+- **`Crm.tsx`:** etiqueta de plazo («Lo antes posible» en naranjo sólido, «1 a 2 meses» ámbar,
+  «Solo consultando» gris) y de piezas (🦷, truncada) en cada fila; selector «Todos los plazos»
+  junto al de estado, visible solo si algún lead cargado trae plazo o el filtro está puesto (las
+  clínicas médicas/estéticas no lo ven); selector de plazo en «Datos de seguimiento»; columnas
+  «Plazo» y «Piezas a reemplazar» en el Excel. «Respuestas del formulario» sin cambios.
+- **`scripts/backfill-respuestas-lead.ts <slug> [--apply]`** (+ `services/backfill-respuestas-lead.service.ts`):
+  simulación por defecto; llena solo columnas vacías con SQL directo (no toca `estado`,
+  `ultimaGestionAt` ni `updatedAt`, no crea notas, no emite a Meta). Informe sin datos personales.
+- **Sin cambios:** webhook, dedup por `leadgenId`, reglas de reingreso, eventos a Meta, intake de
+  Make (su schema no trae `camposExtra`, así que por ahí no llegan respuestas).
+- **Despliegue:** la columna la agrega el `prestart` (`migrate:tenants`) antes de arrancar el
+  código nuevo. Pre-chequeo de solo lectura (`prisma migrate diff` por base): en las 3 bases
+  (clinica-montenegro, digital-dent, orodent) la única diferencia era el `ADD COLUMN`. Correr
+  `migrate:tenants -- --strict` a mano desde local lo bloqueó el clasificador de permisos.
+- Verificación: typecheck back/front, lint back/front/shared, unit back 212 (24 nuevos en
+  `respuestas-lead.test.ts`), integración 259 (9 nuevos en `crm-respuestas-formulario.test.ts`:
+  lead nuevo, prótesis vacío, reingreso cambia plazo, respeta piezas editadas, conserva plazo sin
+  pregunta, fusión, filtro+estado por HTTP, PATCH 400, backfill simulación/apply/idempotente),
+  contrato 311, front 6 + build. Rotos a propósito: sin quitar tildes, reingreso pisando piezas,
+  filtro fuera del `where`, fusión sin `camposExtra`, PATCH sin validar, backfill pisando columnas
+  llenas → todos en rojo.
+- **Pendiente:** `--apply` del backfill en producción espera el OK de Javier (antes, backup fresco).
+
 ## 2026-12-12 — Conector de Claude: agenda y pacientes (4 herramientas nuevas)
 
 El dueño pidió que Claude pudiera leer la agenda y la información de los pacientes; el conector
