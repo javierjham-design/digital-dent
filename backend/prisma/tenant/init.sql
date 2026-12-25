@@ -828,6 +828,7 @@ CREATE TABLE "Lead" (
     "tratamiento" TEXT,
     "piezasReemplazar" TEXT,
     "tiempoDesdePerdida" TEXT,
+    "plazoTratamiento" TEXT,
     "estado" TEXT NOT NULL DEFAULT 'NUEVO',
     "origen" TEXT NOT NULL DEFAULT 'FORMULARIO',
     "campana" TEXT,

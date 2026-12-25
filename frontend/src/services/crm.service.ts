@@ -6,6 +6,7 @@ export interface LeadNota { id: string; tipo: string; texto: string; autorNombre
 export interface Lead {
   id: string; nombre: string; apellido: string | null; telefono: string | null; email: string | null; rut: string | null
   motivo: string | null; tratamiento: string | null; piezasReemplazar: string | null; tiempoDesdePerdida: string | null
+  plazoTratamiento?: string | null // INMEDIATO | PROXIMOS_MESES | CONSULTANDO
   estado: string; origen: string; campana: string | null; externalId: string | null
   utmSource: string | null; utmMedium: string | null; utmCampaign: string | null; utmContent: string | null; utmTerm: string | null
   fbclid: string | null; ctwaClid: string | null; gclid: string | null; msclkid: string | null; ttclid: string | null
